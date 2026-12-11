@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VitalMetrics | Body Fat & BMI Calculator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Smooth custom transitions for gauges and toggles */
+        .gauge-marker {
+            transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        /* Hide default number input spinners for cleaner aesthetic */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col justify-between selection:bg-indigo-100 selection:text-indigo-800">
+
+    <!-- Top Navigation / Header -->
+    <header class="bg-white border-b border-slate-200/80 sticky top-0 z-20 backdrop-blur-md bg-white/90">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-teal-500 flex items-center justify-center text-white shadow-sm">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-slate-900 leading-none">VitalMetrics</h1>
+                    <p class="text-[11px] font-medium text-slate-500 mt-0.5">BMI & Body Composition</p>
+                </div>
+            </div>
+
+            <!-- Accessible Top Unit System Segmented Control -->
+            <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200/80 shadow-inner" role="group" aria-label="Measurement Unit System">
+                <button type="button" id="btn-metric" onclick="setUnitSystem('metric')"
+                    class="px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-indigo-600 shadow-sm">
+                    Metric (kg / cm)
+                </button>
+                <button type="button" id="btn-imperial" onclick="setUnitSystem('imperial')"
+                    class="px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
+                    Imperial (lbs / ft-in)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Calculator Workspace -->
+    <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex-grow">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+            <!-- Left Column: Biometric Inputs (5 cols) -->
+            <section class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+                <div class="flex items-center justify-between mb-5">
+                    <h2 class="text-base font-bold text-slate-900">Biometric Profile</h2>
+                    <button type="button" onclick="resetDefaults()" class="text-xs font-medium text-indigo-600 hover:text-indigo-700 hover:underline">
+                        Reset
+                    </button>
+                </div>
+
+                <form id="metrics-form" class="space-y-5" onsubmit="event.preventDefault();">
+                    <!-- Gender Selection -->
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Biological Sex</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <button type="button" id="gender-male" onclick="setGender('male')"
+                                class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 text-indigo-700 font-semibold text-sm transition-all">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                                </svg>
+                                Male
+                            </button>
+                            <button type="button" id="gender-female" onclick="setGender('female')"
+                                class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-semibold text-sm transition-all">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                                </svg>
+                                Female
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Age Input -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="input-age" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Age</label>
+                            <span class="text-xs text-slate-400">Years (2 – 120)</span>
+                        </div>
+                        <div class="relative">
+                            <input type="number" id="input-age" value="30" min="2" max="120" step="1"
+                                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pr-14 text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">yrs</span>
+                        </div>
+                    </div>
+
+                    <!-- Height Input (Metric) -->
+                    <div id="metric-height-group">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="input-height-cm" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Height</label>
+                            <span id="height-conversion-hint" class="text-xs font-medium text-indigo-600">≈ 5 ft 9.0 in</span>
+                        </div>
+                        <div class="relative">
+                            <input type="number" id="input-height-cm" value="175" min="50" max="275" step="0.5"
+                                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pr-14 text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">cm</span>
+                        </div>
+                    </div>
+
+                    <!-- Height Input (Imperial: Feet + Inches) -->
+                    <div id="imperial-height-group" class="hidden">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">Height</label>
+                            <span id="height-metric-hint" class="text-xs font-medium text-indigo-600">≈ 175.3 cm</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="relative">
+                                <input type="number" id="input-height-ft" value="5" min="1" max="8" step="1" aria-label="Feet"
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pr-11 text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">ft</span>
+                            </div>
+                            <div class="relative">
+                                <input type="number" id="input-height-in" value="9" min="0" max="11.9" step="0.5" aria-label="Inches"
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pr-11 text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">in</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Weight Input (Metric) -->
+                    <div id="metric-weight-group">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="input-weight-kg" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Weight</label>
+                            <span id="weight-conversion-hint" class="text-xs font-medium text-indigo-600">≈ 154.3 lbs</span>
+                        </div>
+                        <div class="relative">
+                            <input type="number" id="input-weight-kg" value="70" min="10" max="450" step="0.1"
+                                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pr-14 text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">kg</span>
+                        </div>
+                    </div>
+
+                    <!-- Weight Input (Imperial: Pounds) -->
+                    <div id="imperial-weight-group" class="hidden">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="input-weight-lbs" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Weight</label>
+                            <span id="weight-metric-hint" class="text-xs font-medium text-indigo-600">≈ 70.0 kg</span>
+                        </div>
+                        <div class="relative">
+                            <input type="number" id="input-weight-lbs" value="154.3" min="20" max="1000" step="0.5"
+                                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pr-14 text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">lbs</span>
+                        </div>
+                    </div>
+
+                    <!-- Validation Banner (Hidden unless invalid) -->
+                    <div id="validation-banner" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
+                        Please enter positive values within realistic human biometric ranges.
+                    </div>
+                </form>
+            </section>
+
+            <!-- Right Column: Results, Gauges & Insights (7 cols) -->
+            <section class="lg:col-span-7 space-y-6">
+                
+                <!-- Primary Metric Cards Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                    
+                    <!-- BMI Result Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Body Mass Index</span>
+                                <span id="bmi-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                                    Normal Weight
+                                </span>
+                            </div>
+                            <div class="mt-3 flex items-baseline gap-2">
+                                <span id="bmi-value" class="text-4xl font-extrabold tracking-tight text-slate-900">22.9</span>
+                                <span class="text-xs font-semibold text-slate-400">kg/m²</span>
+                            </div>
+                        </div>
+
+                        <!-- Visual BMI Spectrum Gauge -->
+                        <div class="mt-5">
+                            <div class="relative h-2.5 w-full rounded-full overflow-hidden flex bg-slate-100">
+                                <div class="h-full bg-sky-400" style="width: 18.5%" title="Underweight (<18.5)"></div>
+                                <div class="h-full bg-emerald-500" style="width: 26%" title="Normal (18.5 - 24.9)"></div>
+                                <div class="h-full bg-amber-400" style="width: 20%" title="Overweight (25 - 29.9)"></div>
+                                <div class="h-full bg-rose-500" style="width: 35.5%" title="Obese (30+)"></div>
+                            </div>
+                            <!-- Indicator Needle -->
+                            <div class="relative h-3 w-full">
+                                <div id="bmi-marker" class="gauge-marker absolute -top-3.5 -translate-x-1/2 w-4 h-4 rounded-full bg-white border-[3px] border-slate-900 shadow-md" style="left: 34%;"></div>
+                            </div>
+                            <div class="flex justify-between text-[10px] font-semibold text-slate-400 mt-0.5">
+                                <span>15</span>
+                                <span>18.5</span>
+                                <span>25</span>
+                                <span>30</span>
+                                <span>40+</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Body Fat Percentage Result Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Est. Body Fat</span>
+                                <span id="bf-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-800">
+                                    Fitness
+                                </span>
+                            </div>
+                            <div class="mt-3 flex items-baseline gap-1.5">
+                                <span id="bf-value" class="text-4xl font-extrabold tracking-tight text-slate-900">18.2</span>
+                                <span class="text-lg font-bold text-slate-400">%</span>
+                            </div>
+                        </div>
+
+                        <!-- Visual Body Fat Spectrum Gauge -->
+                        <div class="mt-5">
+                            <div id="bf-gradient-bar" class="relative h-2.5 w-full rounded-full overflow-hidden flex bg-slate-100">
+                                <div class="h-full bg-sky-400" style="width: 15%"></div>
+                                <div class="h-full bg-teal-500" style="width: 25%"></div>
+                                <div class="h-full bg-emerald-500" style="width: 25%"></div>
+                                <div class="h-full bg-amber-400" style="width: 15%"></div>
+                                <div class="h-full bg-rose-500" style="width: 20%"></div>
+                            </div>
+                            <div class="relative h-3 w-full">
+                                <div id="bf-marker" class="gauge-marker absolute -top-3.5 -translate-x-1/2 w-4 h-4 rounded-full bg-white border-[3px] border-slate-900 shadow-md" style="left: 36%;"></div>
+                            </div>
+                            <div id="bf-scale-labels" class="flex justify-between text-[10px] font-semibold text-slate-400 mt-0.5">
+                                <span>5%</span>
+                                <span>14%</span>
+                                <span>18%</span>
+                                <span>25%</span>
+                                <span>35%+</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Healthy Weight & Composition Breakdown Card -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+                    <h3 class="text-sm font-bold text-slate-900 mb-4">Composition & Healthy Weight Range</h3>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                            <p class="text-xs font-medium text-slate-500">Healthy Weight Range</p>
+                            <p id="healthy-weight-range" class="text-base font-bold text-slate-900 mt-1">56.7 – 76.3 kg</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Based on BMI 18.5–24.9</p>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                            <p class="text-xs font-medium text-slate-500">Estimated Fat Mass</p>
+                            <p id="fat-mass-value" class="text-base font-bold text-slate-900 mt-1">12.7 kg</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Adipose tissue weight</p>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                            <p class="text-xs font-medium text-slate-500">Estimated Lean Mass</p>
+                            <p id="lean-mass-value" class="text-base font-bold text-slate-900 mt-1">57.3 kg</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Muscle, bone & organs</p>
+                        </div>
+                    </div>
+
+                    <!-- Weight Delta Feedback -->
+                    <div id="weight-guidance-box" class="mt-4 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-start gap-3">
+                        <div class="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">✓</div>
+                        <p id="weight-guidance-text" class="text-xs sm:text-sm text-emerald-900 leading-relaxed">
+                            Your current weight is well within the healthy BMI range for your height.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Methodology Note -->
+                <div class="bg-slate-100/80 rounded-2xl border border-slate-200/70 p-4 sm:p-5 text-xs text-slate-600 space-y-2">
+                    <div class="flex items-center gap-1.5 font-semibold text-slate-800">
+                        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                        </svg>
+                        Calculation Methodology
+                    </div>
+                    <p class="leading-relaxed">
+                        <strong>BMI:</strong> Computed as weight (kg) divided by height squared (m²).<br>
+                        <strong>Body Fat %:</strong> Estimated via the validated <em>Deurenberg Formula</em>: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-800">1.20 × BMI + 0.23 × Age − 10.8 × Sex − 5.4</code> (where Sex = 1 for male, 0 for female). Note: Highly muscular athletes may have higher BMI values without elevated body fat.
+                    </p>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200/80 bg-white py-4 mt-8">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <span>VitalMetrics Health Calculator</span>
+            <span>For informational purposes only — not a substitute for clinical medical advice.</span>
+        </div>
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        // Application State (stored internally in Metric for seamless synchronization)
+        const state = {
+            unit: 'metric', // 'metric' | 'imperial'
+            gender: 'male', // 'male' | 'female'
+            age: 30,
+            heightCm: 175,
+            weightKg: 70
+        };
+
+        // DOM References
+        const els = {
+            btnMetric: document.getElementById('btn-metric'),
+            btnImperial: document.getElementById('btn-imperial'),
+            genderMale: document.getElementById('gender-male'),
+            genderFemale: document.getElementById('gender-female'),
+            inputAge: document.getElementById('input-age'),
+            metricHeightGroup: document.getElementById('metric-height-group'),
+            imperialHeightGroup: document.getElementById('imperial-height-group'),
+            inputHeightCm: document.getElementById('input-height-cm'),
+            inputHeightFt: document.getElementById('input-height-ft'),
+            inputHeightIn: document.getElementById('input-height-in'),
+            metricWeightGroup: document.getElementById('metric-weight-group'),
+            imperialWeightGroup: document.getElementById('imperial-weight-group'),
+            inputWeightKg: document.getElementById('input-weight-kg'),
+            inputWeightLbs: document.getElementById('input-weight-lbs'),
+            heightConversionHint: document.getElementById('height-conversion-hint'),
+            heightMetricHint: document.getElementById('height-metric-hint'),
+            weightConversionHint: document.getElementById('weight-conversion-hint'),
+            weightMetricHint: document.getElementById('weight-metric-hint'),
+            validationBanner: document.getElementById('validation-banner'),
+            bmiValue: document.getElementById('bmi-value'),
+            bmiBadge: document.getElementById('bmi-badge'),
+            bmiMarker: document.getElementById('bmi-marker'),
+            bfValue: document.getElementById('bf-value'),
+            bfBadge: document.getElementById('bf-badge'),
+            bfMarker: document.getElementById('bf-marker'),
+            bfScaleLabels: document.getElementById('bf-scale-labels'),
+            healthyWeightRange: document.getElementById('healthy-weight-range'),
+            fatMassValue: document.getElementById('fat-mass-value'),
+            leanMassValue: document.getElementById('lean-mass-value'),
+            weightGuidanceBox: document.getElementById('weight-guidance-box'),
+            weightGuidanceText: document.getElementById('weight-guidance-text')
+        };
+
+        // Conversion Helpers
+        const CM_PER_INCH = 2.54;
+        const KG_PER_LB = 0.45359237;
+
+        function cmToFeetInches(cm) {
+            const totalInches = cm / CM_PER_INCH;
+            let feet = Math.floor(totalInches / 12);
+            let inches = Math.round((totalInches % 12) * 10) / 10;
+            if (inches >= 12) {
+                feet += 1;
+                inches = 0;
+            }
+            return { feet, inches };
+        }
+
+        function feetInchesToCm(feet, inches) {
+            return ((feet * 12) + inches) * CM_PER_INCH;
+        }
+
+        function kgToLbs(kg) {
+            return kg / KG_PER_LB;
+        }
+
+        function lbsToKg(lbs) {
+            return lbs * KG_PER_LB;
+        }
+
+        // Toggle Unit System
+        function setUnitSystem(unit) {
+            if (state.unit === unit) return;
+            state.unit = unit;
+
+            if (unit === 'metric') {
+                els.btnMetric.className = 'px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-indigo-600 shadow-sm';
+                els.btnImperial.className = 'px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900';
+
+                els.metricHeightGroup.classList.remove('hidden');
+                els.imperialHeightGroup.classList.add('hidden');
+                els.metricWeightGroup.classList.remove('hidden');
+                els.imperialWeightGroup.classList.add('hidden');
+
+                // Sync Metric input fields from canonical state
+                els.inputHeightCm.value = Math.round(state.heightCm * 10) / 10;
+                els.inputWeightKg.value = Math.round(state.weightKg * 10) / 10;
+            } else {
+                els.btnImperial.className = 'px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-indigo-600 shadow-sm';
+                els.btnMetric.className = 'px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900';
+
+                els.metricHeightGroup.classList.add('hidden');
+                els.imperialHeightGroup.classList.remove('hidden');
+                els.metricWeightGroup.classList.add('hidden');
+                els.imperialWeightGroup.classList.remove('hidden');
+
+                // Sync Imperial input fields from canonical state
+                const { feet, inches } = cmToFeetInches(state.heightCm);
+                els.inputHeightFt.value = feet;
+                els.inputHeightIn.value = inches;
+                els.inputWeightLbs.value = (Math.round(kgToLbs(state.weightKg) * 10) / 10).toFixed(1);
+            }
+
+            calculateAndRender();
+        }
+
+        // Toggle Gender
+        function setGender(gender) {
+            state.gender = gender;
+            const activeClasses = 'flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 text-indigo-700 font-semibold text-sm transition-all';
+            const inactiveClasses = 'flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-semibold text-sm transition-all';
+
+            if (gender === 'male') {
+                els.genderMale.className = activeClasses;
+                els.genderFemale.className = inactiveClasses;
+            } else {
+                els.genderFemale.className = activeClasses;
+                els.genderMale.className = inactiveClasses;
+            }
+
+            calculateAndRender();
+        }
+
+        // Reset to sensible defaults
+        function resetDefaults() {
+            state.gender = 'male';
+            state.age = 30;
+            state.heightCm = 175;
+            state.weightKg = 70;
+
+            els.inputAge.value = 30;
+            els.inputHeightCm.value = 175;
+            els.inputWeightKg.value = 70;
+
+            const { feet, inches } = cmToFeetInches(175);
+            els.inputHeightFt.value = feet;
+            els.inputHeightIn.value = inches;
+            els.inputWeightLbs.value = (Math.round(kgToLbs(70) * 10) / 10).toFixed(1);
+
+            setGender('male');
+            calculateAndRender();
+        }
+
+        // Read inputs & update state
+        function handleInput() {
+            const ageVal = parseFloat(els.inputAge.value);
+            state.age = isNaN(ageVal) ? 0 : ageVal;
+
+            if (state.unit === 'metric') {
+                const cmVal = parseFloat(els.inputHeightCm.value);
+                const kgVal = parseFloat(els.inputWeightKg.value);
+                state.heightCm = isNaN(cmVal) ? 0 : cmVal;
+                state.weightKg = isNaN(kgVal) ? 0 : kgVal;
+            } else {
+                const ftVal = parseFloat(els.inputHeightFt.value) || 0;
+                const inVal = parseFloat(els.inputHeightIn.value) || 0;
+                const lbsVal = parseFloat(els.inputWeightLbs.value) || 0;
+                state.heightCm = feetInchesToCm(ftVal, inVal);
+                state.weightKg = lbsToKg(lbsVal);
+            }
+
+            calculateAndRender();
+        }
+
+        // Classify BMI
+        function getBmiClassification(bmi) {
+            if (bmi < 18.5) {
+                return {
+                    label: 'Underweight',
+                    badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800'
+                };
+            } else if (bmi < 25) {
+                return {
+                    label: 'Normal Weight',
+                    badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800'
+                };
+            } else if (bmi < 30) {
+                return {
+                    label: 'Overweight',
+                    badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800'
+                };
+            } else {
+                return {
+                    label: 'Obese',
+                    badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800'
+                };
+            }
+        }
+
+        // Classify Body Fat % (ACE Guidelines by Sex)
+        function getBodyFatClassification(bf, gender) {
+            if (gender === 'male') {
+                if (bf < 6) return { label: 'Essential Fat', badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800' };
+                if (bf < 14) return { label: 'Athletic', badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-800' };
+                if (bf < 18) return { label: 'Fitness', badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800' };
+                if (bf < 25) return { label: 'Average', badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800' };
+                return { label: 'Above Average', badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800' };
+            } else {
+                if (bf < 14) return { label: 'Essential Fat', badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800' };
+                if (bf < 21) return { label: 'Athletic', badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-800' };
+                if (bf < 25) return { label: 'Fitness', badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800' };
+                if (bf < 32) return { label: 'Average', badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800' };
+                return { label: 'Above Average', badgeClass: 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800' };
+            }
+        }
+
+        // Main Calculation & UI Update Routine
+        function calculateAndRender() {
+            // Update live conversion hints
+            const { feet, inches } = cmToFeetInches(state.heightCm);
+            els.heightConversionHint.textContent = `≈ ${feet} ft ${inches.toFixed(1)} in`;
+            els.heightMetricHint.textContent = `≈ ${state.heightCm.toFixed(1)} cm`;
+            els.weightConversionHint.textContent = `≈ ${kgToLbs(state.weightKg).toFixed(1)} lbs`;
+            els.weightMetricHint.textContent = `≈ ${state.weightKg.toFixed(1)} kg`;
+
+            // Validate inputs
+            const isValid = state.age >= 2 && state.age <= 120 && state.heightCm >= 50 && state.heightCm <= 275 && state.weightKg >= 10 && state.weightKg <= 450;
+            if (!isValid) {
+                els.validationBanner.classList.remove('hidden');
+                return;
+            } else {
+                els.validationBanner.classList.add('hidden');
+            }
+
+            // 1. Calculate BMI (kg / m^2)
+            const heightM = state.heightCm / 100;
+            const bmi = state.weightKg / (heightM * heightM);
+
+            // 2. Calculate Body Fat % via Deurenberg Formula
+            // Formula: (1.20 * BMI) + (0.23 * Age) - (10.8 * sex) - 5.4
+            // sex = 1 for males, 0 for females
+            const sexFactor = state.gender === 'male' ? 1 : 0;
+            let bodyFat = (1.20 * bmi) + (0.23 * state.age) - (10.8 * sexFactor) - 5.4;
+            // Clamp realistic display bounds
+            bodyFat = Math.max(2.0, Math.min(65.0, bodyFat));
+
+            // 3. Render BMI & Category Badge
+            els.bmiValue.textContent = bmi.toFixed(1);
+            const bmiClass = getBmiClassification(bmi);
+            els.bmiBadge.textContent = bmiClass.label;
+            els.bmiBadge.className = bmiClass.badgeClass;
+
+            // Map BMI (15 to 40) onto 0% - 100% gauge width
+            const bmiPercent = Math.max(2, Math.min(98, ((bmi - 15) / (40 - 15)) * 100));
+            els.bmiMarker.style.left = `${bmiPercent}%`;
+
+            // 4. Render Body Fat % & Category Badge
+            els.bfValue.textContent = bodyFat.toFixed(1);
+            const bfClass = getBodyFatClassification(bodyFat, state.gender);
+            els.bfBadge.textContent = bfClass.label;
+            els.bfBadge.className = bfClass.badgeClass;
+
+            // Adjust Body Fat Gauge Labels & Marker by Gender
+            if (state.gender === 'male') {
+                els.bfScaleLabels.innerHTML = '<span>5%</span><span>14%</span><span>18%</span><span>25%</span><span>35%+</span>';
+                const bfPercent = Math.max(2, Math.min(98, ((bodyFat - 5) / (35 - 5)) * 100));
+                els.bfMarker.style.left = `${bfPercent}%`;
+            } else {
+                els.bfScaleLabels.innerHTML = '<span>12%</span><span>21%</span><span>25%</span><span>32%</span><span>42%+</span>';
+                const bfPercent = Math.max(2, Math.min(98, ((bodyFat - 12) / (42 - 12)) * 100));
+                els.bfMarker.style.left = `${bfPercent}%`;
+            }
+
+            // 5. Healthy Weight Range (BMI 18.5 to 24.9) & Body Mass Breakdown
+            const minHealthyKg = 18.5 * (heightM * heightM);
+            const maxHealthyKg = 24.9 * (heightM * heightM);
+            const fatMassKg = state.weightKg * (bodyFat / 100);
+            const leanMassKg = state.weightKg - fatMassKg;
+
+            if (state.unit === 'metric') {
+                els.healthyWeightRange.textContent = `${minHealthyKg.toFixed(1)} – ${maxHealthyKg.toFixed(1)} kg`;
+                els.fatMassValue.textContent = `${fatMassKg.toFixed(1)} kg`;
+                els.leanMassValue.textContent = `${leanMassKg.toFixed(1)} kg`;
+            } else {
+                els.healthyWeightRange.textContent = `${kgToLbs(minHealthyKg).toFixed(1)} – ${kgToLbs(maxHealthyKg).toFixed(1)} lbs`;
+                els.fatMassValue.textContent = `${kgToLbs(fatMassKg).toFixed(1)} lbs`;
+                els.leanMassValue.textContent = `${kgToLbs(leanMassKg).toFixed(1)} lbs`;
+            }
+
+            // 6. Personalized Weight Guidance Banner
+            const unitLabel = state.unit === 'metric' ? 'kg' : 'lbs';
+            if (state.weightKg < minHealthyKg) {
+                const diff = state.unit === 'metric' ? (minHealthyKg - state.weightKg) : kgToLbs(minHealthyKg - state.weightKg);
+                els.weightGuidanceBox.className = 'mt-4 p-3.5 rounded-xl bg-sky-50/80 border border-sky-200/80 flex items-start gap-3';
+                els.weightGuidanceBox.firstElementChild.className = 'w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold';
+                els.weightGuidanceBox.firstElementChild.textContent = 'i';
+                els.weightGuidanceText.className = 'text-xs sm:text-sm text-sky-900 leading-relaxed';
+                els.weightGuidanceText.textContent = `You are ${diff.toFixed(1)} ${unitLabel} below the standard healthy weight range for your height.`;
+            } else if (state.weightKg > maxHealthyKg) {
+                const diff = state.unit === 'metric' ? (state.weightKg - maxHealthyKg) : kgToLbs(state.weightKg - maxHealthyKg);
+                els.weightGuidanceBox.className = 'mt-4 p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/80 flex items-start gap-3';
+                els.weightGuidanceBox.firstElementChild.className = 'w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold';
+                els.weightGuidanceBox.firstElementChild.textContent = '!';
+                els.weightGuidanceText.className = 'text-xs sm:text-sm text-amber-900 leading-relaxed';
+                els.weightGuidanceText.textContent = `You are ${diff.toFixed(1)} ${unitLabel} above the standard healthy BMI threshold (24.9 kg/m²).`;
+            } else {
+                els.weightGuidanceBox.className = 'mt-4 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-start gap-3';
+                els.weightGuidanceBox.firstElementChild.className = 'w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold';
+                els.weightGuidanceBox.firstElementChild.textContent = '✓';
+                els.weightGuidanceText.className = 'text-xs sm:text-sm text-emerald-900 leading-relaxed';
+                els.weightGuidanceText.textContent = `Your current weight sits comfortably within the healthy BMI range for your height.`;
+            }
+        }
+
+        // Attach Event Listeners
+        [els.inputAge, els.inputHeightCm, els.inputHeightFt, els.inputHeightIn, els.inputWeightKg, els.inputWeightLbs].forEach(input => {
+            input.addEventListener('input', handleInput);
+        });
+
+        // Initial Calculation on Page Load
+        window.addEventListener('DOMContentLoaded', calculateAndRender);
+    </script>
+</body>
+</html>
